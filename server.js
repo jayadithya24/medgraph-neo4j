@@ -15,7 +15,7 @@ const driver = neo4j.driver(
   { encrypted: 'ENCRYPTION_OFF' }
 );
 
-const DB_NAME = 'medgraph';
+const DB_NAME = 'neo4j';
 
 app.get('/', (req, res) => res.send('Neo4j Medical Graph backend running'));
 
@@ -241,9 +241,9 @@ app.get('/getFullGraph', async (req, res) => {
 // -------------------------------------------------------------
 app.post("/addPatient", async (req, res) => {
   const { patientId, age, sex, notes } = req.body;
+  const session = driver.session({ database: DB_NAME });
 
   try {
-    // 1️⃣ Check if patient already exists
     const check = await session.run(
       "MATCH (p:Patient {patientId: $patientId}) RETURN p",
       { patientId }
@@ -253,7 +253,6 @@ app.post("/addPatient", async (req, res) => {
       return res.json({ success: false, message: "Patient already exists" });
     }
 
-    // 2️⃣ Create new patient
     await session.run(
       `CREATE (p:Patient {
         patientId: $patientId,
@@ -265,9 +264,12 @@ app.post("/addPatient", async (req, res) => {
     );
 
     res.json({ success: true, message: "Patient added successfully" });
+
   } catch (err) {
     console.error(err);
     res.json({ success: false, message: "Error adding patient" });
+  } finally {
+    await session.close();
   }
 });
 
